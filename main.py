@@ -77,6 +77,69 @@ async def lastusers(ctx):
     except Exception as e:
         await ctx.send(f"Error: {e}")
 
+@bot.command()
+async def edituser(ctx,user_id:int, *, new_name: str):
+    """
+    Edit a user's name in the db by their ID.
+    Usage: !edituser <id> <new_name>
+    """
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        cur.execute(
+                "UPDATE users.basicinfo SET name = %s WHERE id = %s RETURNING id",
+                (new_name, user_id)
+        )
+        updated =cur.fetchone()
+        conn.commit()
+        cur.close()
+        conn.close()
+
+        if updated:
+            await ctx.send(f"User with ID '{user_id}' updated to '{new_name}'.")
+        else:
+            await ctx.send(f"No user found with ID '{user_id}'. ")
+
+    except Exception as e:
+        await ctx.send(f"Error: {e}")
+
+@bot.command()
+async def viewusers(ctx, start_id: int, end_id: int):
+    """ 
+    View multiple users in a range of IDs.
+    Usage: !viewusers <start_id> <end_id>
+    """
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+
+        cur.execute(
+                """
+                SELECT id, name, created_at
+                FROM users.basicinfo
+                WHERE id BETWEEN %s AND %s
+                ORDER BY id ASC
+                """,
+                (start_id, end_id)
+        )
+        rows = cur.fetchall()
+        cur.close()
+        conn.close()
+
+        if not rows:
+            await ctx.send(f"No users found in the range {start_id}-{end_id}.")
+            return
+
+        message = f"**Users with ID's from {start_id} to {end_id}:**\n"
+        for id, name, created_at in rows:
+            message += f"- id '{id}' | {name} | {created_at:%Y-%m-%d %H:%M:%S}\n"
+
+        await ctx.send(message)
+
+    except Exception as e:
+        await ctx.send(f"Error: {e}")
+
 @bot.event
 async def on_message(message):
     if message.author == bot.user:
